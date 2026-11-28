@@ -41,7 +41,13 @@ sources_handoff:
 settings:
   cadence: sprint          # sprint | flux — choisi par projet (references/cadence.md)
   release: REL-1           # release visée par ce plan
-  story_format: champs     # champs | phrase — comment une story se LIT dans les documents générés.
+  story_format: ""         # champs | phrase — comment une story se LIT dans les documents générés.
+                           # SE DEMANDE à la création du plan, avec la cadence et la release : c'est
+                           # l'équipe qui lit ces documents, et un gabarit ne décide pas pour elle. Le
+                           # champ naît donc VIDE, et non à `champs` : une valeur servie par le gabarit
+                           # passe pour une décision prise, alors que personne n'a été consulté. Vide,
+                           # les documents se rendent en `champs` — il faut bien les rendre — et le
+                           # point d'étape dit que la forme n'est pas choisie.
                            # `champs` : « Qui : … · Quoi : … · Pourquoi : … ».
                            # `phrase` : « En tant que …, je veux …, afin de … ».
                            # Les DONNÉES ne changent pas : `who`/`persona`, `what` et `why` restent les

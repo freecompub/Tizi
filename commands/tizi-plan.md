@@ -15,6 +15,7 @@ Charge le skill `plan-builder` : lis `${CLAUDE_PLUGIN_ROOT}/skills/plan-builder/
 
 - obligatoire : l'initiative
 - facultatif : la cadence (sprint ou flux) et la capacité
+- facultatif : la forme de lecture des stories (champs ou phrase)
 - facultatif : l'itération à revoir
 
 Si une entrée obligatoire manque, demande-la en une seule question, puis commence. Ne demande pas les entrées facultatives comme un formulaire : elles viendront au fil de la conversation.

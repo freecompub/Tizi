@@ -47,7 +47,7 @@ Références transverses : `references/development-strategy.md`, `references/fas
 
 1. Cherche les plans existants : `plan/*/state.yaml`. S'il en existe, propose d'en reprendre un.
 2. Pour une reprise : lis `state.yaml`, lance `render-plan.mjs`, et fais un point d'étape (release en cours, stories prêtes et non prêtes, questions ouvertes, itération ou file en cours, prochaine action).
-3. Pour un nouveau plan : cherche les handoffs du PRD et de la conception. Sans l'un des deux issu d'une baseline, dis-le : le plan n'a pas de référence stable ; l'utilisateur décide s'il continue. Crée `plan/<slug>/` à partir de `templates/state.yaml`, lance `ingest-handoffs.mjs`, puis demande la cadence (`sprint` ou `flux`, `references/cadence.md`) et la release visée. Démarre Slice.
+3. Pour un nouveau plan : cherche les handoffs du PRD et de la conception. Sans l'un des deux issu d'une baseline, dis-le : le plan n'a pas de référence stable ; l'utilisateur décide s'il continue. Crée `plan/<slug>/` à partir de `templates/state.yaml`, lance `ingest-handoffs.mjs`, puis demande **trois choses, en un seul appel de l'outil de questions** : la cadence (`sprint` ou `flux`, `references/cadence.md`), la release visée, et la **forme de lecture des stories** (`settings.story_format` : `champs` — « Qui / Quoi / Pourquoi » — ou `phrase` — « En tant que…, je veux…, afin de… »). Les trois sont des choix fermés (`references/questions.md`). Ne choisis pas la forme à sa place : c'est l'équipe qui lit ces documents, et un gabarit ne décide pas pour elle. Tant qu'elle n'est pas choisie, le point d'étape le dit et les documents se rendent en `champs`. Démarre Slice.
 
 ## Reprise après une pause
 

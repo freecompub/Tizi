@@ -55,7 +55,11 @@ const adrsFor = t => arr(sad.decisions).filter(a => arr(a.elements).some(e => ar
 // Pourquoi : — ». `references/phase-slice.md` le dit autrement — « un bon démarreur de conversation,
 // pas une obligation » —, et le titre reste court dans les deux formes.
 const FORMATS = ['champs', 'phrase'];
-const storyFormat = settings.story_format ?? 'champs';
+// `||` et non `??` : le gabarit crée le champ VIDE, parce que la forme se demande à l'équipe et ne se
+// sert pas d'office. Vide vaut donc « pas encore choisie », comme absent — il faut bien rendre le
+// document —, et c'est le point d'étape qui dit que la décision n'est pas prise. Avec `??`, une chaîne
+// vide passait le défaut et échouait sur la validation ci-dessous : le rendu d'un plan neuf cassait.
+const storyFormat = settings.story_format || 'champs';
 if (!FORMATS.includes(storyFormat)) fail(`settings.story_format : « ${storyFormat} » n'existe pas (attendu : ${FORMATS.join(' | ')})`, 2);
 // Devant une voyelle, « que » et « de » s'élident : « En tant qu'agent », « afin d'éviter les relances ».
 // Un document généré en français ne s'autorise pas « afin de éviter ». Le h aspiré demanderait un

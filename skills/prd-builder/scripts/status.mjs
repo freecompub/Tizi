@@ -59,6 +59,13 @@ for (const c of COLLECTIONS) {
   const detail = by['—'] === items.length ? '' : ` — ${Object.entries(by).map(([k, n]) => `${n} ${k}`).join(', ')}`;
   out.push(`${c} : ${items.length}${detail}`);
 }
+// La forme de lecture des stories est une décision de l'équipe, pas un réglage par défaut : elle se
+// demande à la création du plan (`plan-builder/SKILL.md`, « Démarrage d'une session »). Le gabarit crée
+// le champ vide ; tant qu'il l'est, les documents se rendent en « Qui / Quoi / Pourquoi » — il faut bien
+// les rendre — et le point d'étape le DIT, au lieu de laisser un défaut passer pour un choix.
+if (doc === 'plan' && !s.settings?.story_format) {
+  out.push('', "Forme de lecture des stories : non choisie — les documents se rendent en « Qui / Quoi / Pourquoi ». La forme consacrée (« En tant que…, je veux…, afin de… ») se demande à l'équipe et s'écrit dans `settings.story_format` : `champs` ou `phrase`.");
+}
 // Le point d'étape disait la phase COURANTE et la porte PRÉCÉDENTE — les cinq dimensions de synthèse —
 // jamais la position dans la chaîne, ni ce qui reste avant la porte suivante. Au moment où l'utilisateur
 // a annoncé « j'ai fini la phase BRD » sur un dossier réel, Define était faite, Govern n'avait pas
