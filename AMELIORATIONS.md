@@ -800,8 +800,8 @@ trois convertisseurs déterministes, puis PRD figé en v1.1, conception en v0.1,
 **94 stories, 450 exemples, 100 tâches et 6 itérations** dont les **297 FR du MVP sont couvertes**,
 exporté en **94 issues GitHub**. L'état, les convertisseurs et leurs notes de correspondance sont sur
 la branche `le-backlog-du-mvp-par-tizi` de ce dépôt-là. C'est la première mesure de la chaîne entière
-sur un document que Tizi n'a pas écrit, et à l'échelle réelle. Huit défauts en sont sortis ; les sept
-premiers sont vérifiés par exécution.
+sur un document que Tizi n'a pas écrit, et à l'échelle réelle. Neuf défauts en sont sortis, tous
+vérifiés par exécution.
 
 **1. Le lexique EARS ne connaît que « Quand ».** `const EARS` (`lib/rules.mjs`) donne
 `event: [{ mot: 'Quand', re: /\bquand\b/i }]`, et rien pour « Lorsque » ni « Dès que », qui sont le
@@ -864,6 +864,29 @@ dans le golden, dans `exemple/plan/demo/plan.md` et dans `evals/fixtures/repo-ta
 La CI était verte le 10 novembre et la prochaine pull request échouera pour une raison étrangère à son
 contenu. Deux issues : une date relative calculée au rendu, ou une `review` sur `IT-2`. Et le même
 piège guette toute autre date figée dans `exemple/` et `evals/fixtures/`.
+
+**9. `S72` répète au lieu d'agréger, et c'est le défaut du rapport d'audit à l'identique.** La règle
+compare les tâches **deux à deux** dans une même itération (`sameWindow`) et sort un constat par paire
+qui partage un élément ou une opération. Sur ce backlog : **265 constats**, portés par **17 faits** —
+17 couples (itération, composant) — dont un seul en produit **91** : `IT-2` / `CP-07`, 14 tâches sur le
+même composant, soit toutes leurs paires. Le constat utile est « dans IT-2, 14 tâches touchent CP-07
+sans ordre déclaré » ; il est écrit 91 fois, et noie les 29 vérifications de NFR manquantes et la
+question bloquante dans la même liste. C'est exactement ce que le registre dit déjà, plus haut, de
+l'audit rendu sur un vrai BRD : « une règle de STRUCTURE qui parle partout décrit un trou », et
+l'écrire une fois par occurrence le transforme en bruit. La doctrine d'agrégation existe donc déjà et
+n'a pas été portée au contrôle du plan. À faire par groupe, avec son compte, et en nommant les
+premières paires comme le rapport d'audit nomme ses cinq premières sources.
+
+**Et une mesure qui a servi à ne pas faire.** Les dépendances entre stories ont été cherchées avant
+d'être laissées vides : 126 FR citées dans un champ « Déclencheur » du PRD donnent **92 liens** entre
+stories, dont **16 remonteraient vers un lot ultérieur**. Lus un par un, ces 16 ne sont pas des
+prérequis : « Intention enregistrée (EP-004) **ou** réponse reçue (FR-039) » est une alternative,
+« refus d'une demande source (FR-005), **notamment** » est un exemple, et « échec d'une étape (**hors**
+échecs d'environnement des gates, **traités par** FR-065) » est une exclusion — l'inverse exact d'une
+dépendance. Un document référence ses propres exigences ; il ne déclare pas d'ordre. Dériver
+mécaniquement aurait écrit de faux prérequis dans 94 issues, et la règle du PRD mesuré l'interdit
+d'avance : « une dépendance entre stories n'existe que pour un prérequis réel, jamais pour redire
+l'ordre de construction ». `depends_on` est donc resté vide, et c'est pourquoi `S72` parle.
 
 ## Écartées
 
