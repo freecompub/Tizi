@@ -5,11 +5,12 @@
 // Usage : node forecast.mjs <plan/<slug>/state.yaml> [--impl impl/<slug>/state.yaml] [--release REL-x] [--semaines 8]
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { arr, loadState, fail, today } from './lib/common.mjs';
+import { arr, loadState, fail, today, pinToday } from './lib/common.mjs';
 
 const args = process.argv.slice(2);
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
 const opt = k => (args.includes(k) ? args[args.indexOf(k) + 1] : '');
-const statePath = args.find(a => !a.startsWith('--') && !['--impl', '--release', '--semaines'].includes(args[args.indexOf(a) - 1]));
+const statePath = args.find(a => !a.startsWith('--') && !['--impl', '--release', '--semaines', '--today'].includes(args[args.indexOf(a) - 1]));
 if (!statePath) fail('Usage : node forecast.mjs <plan/<slug>/state.yaml> [--impl …] [--release REL-x] [--semaines 8]', 2);
 const plan = loadState(statePath);
 const slug = dirname(statePath).split('/').pop();
@@ -20,7 +21,7 @@ const weeks = Number(opt('--semaines') || 8);
 // Débit hebdomadaire observé : tâches fusionnées par semaine, sur les dernières semaines (les semaines vides comptent).
 const merged = arr(impl.tasks).map(t => arr(t.timeline).find(e => e.event === 'fusionnée')?.at).filter(Boolean).map(d => new Date(d));
 const startOfWeek = d => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.getTime(); };
-const nowW = startOfWeek(new Date());
+const nowW = startOfWeek(new Date(today()));
 const firstW = merged.length ? Math.min(...merged.map(startOfWeek)) : nowW;
 const span = Math.min(weeks, Math.floor((nowW - firstW) / 6048e5) + 1);
 const samples = Array.from({ length: span }, (_, i) => merged.filter(d => startOfWeek(d) === nowW - (span - 1 - i) * 6048e5).length);

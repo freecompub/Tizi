@@ -42,6 +42,8 @@ une intention, une incertitude est un fait qu'on croit sans l'avoir vu.
 
 | Piste | Date | Où |
 |---|---|---|
+| **La suite de tests ne lit plus l'horloge du monde.** Depuis le 20 novembre 2026, `npm test` rendait 330 passés et **4 échoués** sans qu'une ligne du dépôt ait changé : `IT-2` d'`exemple/plan/demo` finit ce jour-là, `S58` s'est mise à mordre, et le constat surnuméraire a fait dériver le golden, le document d'`exemple/` et celui d'`evals/fixtures/`. Les données de l'exemple n'étaient pas fausses — elles avaient vieilli —, et les deux corrections évidentes touchaient toutes deux `exemple/`, que la consigne gèle. Le vrai défaut était ailleurs : **un test qui dépend du jour où il tourne**. Le catalogue lisait l'horloge **directement** en deux endroits (`rules.mjs`, le comparateur de `S58` et `joursDepuis`) et `due-reviews.mjs` en défaut de paramètre — trois lectures qu'aucun appelant ne pouvait fixer. Tout passe maintenant par `today()`, qu'un drapeau `--today` fige, et **les seuls scripts qui l'acceptent sont ceux qui LISENT** : `lint`, `render-*`, `next-step`, `status`, `forecast`. Les scripts qui écrivent une date dans un état — `freeze-version`, `choose-path`, `block`, `defect`, `close-sprint`, `session-capture` — ne l'appellent pas, vérifié un par un : aucune date inscrite dans un dossier ne peut être forgée par un drapeau de ligne de commande. Les artefacts figés se vérifient à `DATE_DES_ARTEFACTS` (`tests/helpers.mjs`), la date à laquelle ils ont été produits, et la déplacer demande de les régénérer avec elle. Résultat : **334 tests passent, 0 échec**, sans qu'une ligne d'`exemple/` ni un seul golden ait été touché — c'est la preuve que la correction était au bon endroit | 28 novembre 2026 | `la-forme-des-stories-se-demande` |
+| **La forme de lecture des stories se demande, au lieu d'être servie par le gabarit.** `settings.story_format` existait depuis la 0.10.0 avec ses deux valeurs, et personne ne le choisissait : le gabarit le servait à `champs`, `render-plan.mjs` retombait sur `champs` quand il manquait, et la forme dans laquelle une équipe lit ses propres stories était donc décidée par un défaut dont elle n'avait pas idée. Mesuré sur le backlog de skwad : **94 stories sorties en « Qui / Quoi / Pourquoi » sans que la question soit posée une seule fois**, et l'utilisateur l'a relevé lui-même — « on avait pas changé le format des US ? ». La forme se demande maintenant **à la création du plan, avec la cadence et la release, en un seul appel** de l'outil de questions (trois choix fermés, `references/questions.md`), le champ **naît vide** parce qu'une valeur servie par le gabarit passe pour une décision prise, et `status.mjs` dit que la forme n'est pas choisie tant qu'elle ne l'est pas. `render-plan.mjs` passe de `??` à `\|\|` : sans ça la chaîne vide traversait le défaut et faisait échouer le rendu d'un plan neuf. Vérifié : les deux formes se rendent avec leurs élisions, le point d'étape se tait dès que la forme est choisie, un plan sans le champ se rend comme avant | 28 novembre 2026 | `la-forme-des-stories-se-demande` |
 | **Le rapport d'audit dit ce qui manque, ce qui n'a jamais été ouvert, et quoi reprendre.** Demandé par l'utilisateur après lecture du premier rapport rendu sur un **vrai** BRD de 500 lignes écrit par un autre outil, et mesuré sur lui : **141 constats**, dont **125 — 89 % — venus de quatre règles** qui répétaient la même chose. Trois défauts : le rapport répétait au lieu d'agréger (« aucune des 34 règles métier n'a de responsable » est un constat grave sur un corpus de règles de souscription ; l'écrire 34 fois le transforme en bruit) ; il n'avait aucune hiérarchie (« personne ne tranche le périmètre » et « il y a un « et » dans la phrase » sur la même ligne, triées par identifiant) ; et il **enfreignait sa propre doctrine** — `L08` exigeait « doit / devra » sur 17 énoncés sur 17 alors que le document tenait parfaitement la forme BABOK « Disposer de… afin de… ». Une règle de RÉDACTION qui parle sur tout un corpus décrit un style, pas un défaut ; une règle de STRUCTURE qui parle partout décrit un trou — l'asymétrie est la doctrine. Le rapport s'ouvre maintenant sur **ce qui manque** (une fois, avec sa portée, et la famille nommée par le préfixe du document audité), sur les **zones d'ombre jamais ouvertes** — la seule partie qui vient de ce qui n'est PAS écrit : le document mesuré posait onze questions et ne se demandait jamais si quelqu'un avait parlé à un souscripteur, alors qu'aucune de ses huit parties prenantes ne l'avait été —, puis sur **quoi reprendre**, dans un ordre **mécanique** (aucun catalogue de gravités écrit à la main : il dériverait du premier). La typologie des zones d'ombre n'existait qu'en prose dans quatre références : elle entre au catalogue (`ZONES_TYPES`), générée depuis elles et verrouillée par un test. Et **un code de règle ne se livre plus jamais nu** : « L08 » n'est clair que pour qui tient le catalogue | 9 novembre 2026 | `le-rapport-d-audit-dit-ce-qui-manque` |
 | **Le banc de déclenchement ne pouvait charger aucun skill, et une mesure est enfin versionnée.** `evals/agents.yaml` lançait l'agent sans l'outil `Skill` : il voyait les descriptions et ne pouvait charger aucun corps de `SKILL.md`, donc le marqueur ne pouvait jamais être imprimé. Le « rappel 0,00 pour `impl-builder` » du 24 octobre ne mesurait pas une description, et une passe jouée dans ces conditions le 8 novembre donnait 3 activations sur 22 requêtes. Vérifié sur une même requête : sans l'outil, aucun marqueur ; avec, l'appel `Skill{impl-builder}` puis le marqueur en première ligne. **À retenir : un rapport où _tous_ les skills sont à 0,00 est d'abord un soupçon sur le banc.** Le marqueur demande aussi l'arrêt immédiat — ce banc ne juge que le déclenchement, et sans ça chaque passe dépassait le délai de cinq minutes et comptait comme une erreur d'intégrité (16 à 26 s par passe au lieu du délai). `audit-builder` reçoit ses trois premières requêtes : le huitième skill n'en avait aucune. Mesure refaite à 5 passes et **commitée** dans `evals/mesures/` : précision **1,00 pour les huit skills**, aucun faux positif, les cinq requêtes proches restées sans skill ; rappel 1,00 pour cinq skills, 0,50 pour `sad-builder`, `backlog-executor` et `impl-builder`. Les trois échecs de l'entraînement ne disent pas la même chose — une hésitation entre trois skills de document, un skill à 0,40 juste sous le seuil, et une requête qui n'active **rien** | 9 novembre 2026 | `trois-mesures-rejouees` |
 | **Les trois bloquants de l'audit indépendant du 8 novembre, corrigés.** *B1* — `--skills audit-builder` posait un `/tizi` qui appelait un `adopt.mjs` absent : le script manquait au huitième skill, et la boucle du test d'installation partielle était une liste écrite à la main où il n'avait jamais été ajouté. Elle se lit maintenant depuis `skills/`. *B2* — `audit-builder` recevait l'ordre d'écrire `audit/<slug>/state.yaml` avec `allowed-tools: Read Bash(node:*)`, sans aucun outil d'écriture, et sans `templates/` : le droit d'écrire est accordé, le gabarit livré, et un invariant ajouté — qui a un état à remplir a le droit d'écrire. *B3* — avec `paths.production` vide, ce qu'`adopt.mjs` écrit sur une pile non reconnue, le garde-fou TDD refusait `brd/<slug>/state.yaml` : les dossiers de Tizi sont autorisés explicitement, sauf si la configuration les déclare elle-même comme du code de production. Les trois reproduits par exécution avant correction | 8 novembre 2026 | `trois-mesures-rejouees` |
@@ -790,6 +792,103 @@ d'écrire. Lecture seule sur `exemple/`.
 et c'est le bon choix, mais le nombre affiché fait croire à une gravité qui ne décide rien. Et `technical-ac`
 est un refus par regex sans dérogation inscrite dans la story : sur un produit dont le domaine EST l'API,
 « Alors la réponse est 422 » est un critère légitime, refusé. C'est le défaut `L08` à l'identique.
+
+### Le premier backlog produit depuis un document écrit ailleurs (28 novembre)
+
+Le MVP de [`freecompub/skwad`](https://github.com/freecompub/skwad) est passé en entier dans Tizi :
+son PRD de 6 338 lignes et son modèle de domaine, écrits par **skraft**, posés dans la forme d'état par
+trois convertisseurs déterministes, puis PRD figé en v1.1, conception en v0.1, et un backlog de
+**94 stories, 450 exemples, 100 tâches et 6 itérations** dont les **297 FR du MVP sont couvertes**,
+exporté en **94 issues GitHub**. L'état, les convertisseurs et leurs notes de correspondance sont sur
+la branche `le-backlog-du-mvp-par-tizi` de ce dépôt-là. C'est la première mesure de la chaîne entière
+sur un document que Tizi n'a pas écrit, et à l'échelle réelle. Neuf défauts en sont sortis, tous
+vérifiés par exécution.
+
+**1. Le lexique EARS ne connaît que « Quand ».** `const EARS` (`lib/rules.mjs`) donne
+`event: [{ mot: 'Quand', re: /\bquand\b/i }]`, et rien pour « Lorsque » ni « Dès que », qui sont le
+français courant d'une exigence événementielle — le PRD mesuré écrit « Lorsqu'une issue est créée avec
+le libellé de déclenchement…, Skwad doit… », c'est-à-dire EARS dans les règles de l'art. Résultat :
+**91 constats `S85`** « motif event déclaré, mais l'énoncé ne porte pas Quand » sur 303 FR
+irréprochables. Deux marqueurs à ajouter, et à vérifier au passage pour `optional` (« Dans le cas
+où… », que `Là où` ne couvre pas).
+
+**2. `build-handoff` ne transmet que le `validé`, et ne dit pas ce qu'il laisse.** `validated`
+(`lib/common.mjs`) filtre sur `status === 'validé'` ; un document importé dont les éléments sont
+`proposé` — la valeur que le gabarit propose et que la doctrine réclame — produit un handoff **vide**,
+et le script annonce « Handoff généré » sans un mot. Reproduit : 303 FR dans l'état, 0 dans le handoff,
+aucun avertissement. C'est le piège le plus coûteux de l'import, parce qu'il ne se voit qu'une étape
+plus loin, quand le plan n'a rien à planifier. Le script doit dire combien d'éléments il a laissés
+dehors faute d'être validés, et un handoff sans aucune FR mérite un refus.
+
+**3. Le SAD résout `source_prd.path` depuis le répertoire courant, le plan depuis le dossier de
+l'état.** `ingestedHandoffs` (`lib/common.mjs:251`) fait `join(d, refs.paths[k])` pour le plan et
+passe `s.source_prd.path` tel quel pour le SAD. Reproduit sur le même état : `S53 handoff ingéré
+introuvable` depuis le dossier parent, aucun constat depuis la racine du dossier. Un contrôle
+d'intégrité dont le verdict dépend de l'endroit d'où on lance la commande ne protège rien. Même
+famille que *C1*, le garde-fou ancré sur `h.cwd`.
+
+**4. La Definition of Ready ne vérifie qu'une date.** `storyReadiness` lit `example_map.session.date`
+et rien d'autre ; « L'example mapping a eu lieu avec le métier, le développement et le test » n'est que
+de la prose dans `definition_of_ready`. Sur ce backlog, les 450 exemples sont les critères
+d'acceptation d'un document relu par **une seule personne** : une date suffirait à déclarer les
+94 stories prêtes. La séance est restée sans date à dessein — 0 story prête, et c'est le constat juste
+—, mais rien n'empêchait l'inverse. Les participants sont dans le gabarit (`session.participants`) et
+personne ne les lit.
+
+**5. Aucune epic sur GitHub, et la tâche de story map ne sort nulle part.** `references/export.md` est
+clair : l'activité (`ACT`) devient un label `activite:<ACT>` sur GitHub et une Epic seulement sur Jira.
+La **tâche** de story map (`T-xx`), elle, ne sort sous aucune forme. Mesuré : 94 issues, 5 labels
+d'activité, et les 22 épics du document source lisibles seulement dans le préfixe du titre, alors que
+le PRD mesuré exige « un épic du PRD donne un épic du backlog, avec le même identifiant et le même
+titre ». Un label `etape:T-xx` est une ligne dans `plan-operations.mjs` ; la question de fond — l'épic
+d'une équipe tombe-t-il sur l'activité ou sur la tâche de notre story map ? — est à trancher, pas à
+improviser.
+
+**6. Le corps d'une issue exportée porte deux sections « ## Tâches ».** La fiche de story en rend une,
+avec ses tâches ; `plan-operations.mjs` en ajoute une seconde par-dessus, sa checklist. Vu sur l'issue
+#20 du dossier mesuré : la première liste `TK-020`, la seconde dit « _Aucune._ ». Un document généré
+qui se contredit à douze lignes d'intervalle.
+
+**7. Une demande de changement n'apparaît dans aucun document.** `governance.change_requests` est le
+mécanisme par lequel une étape renvoie un problème à l'amont — « un écart devient une demande de
+changement vers l'amont » (`plan-builder/SKILL.md`). Or **aucun** des quatre générateurs
+(`render-brd`, `render-prd`, `render-sad`, `render-plan`) ne la rend : elle ne vit que dans
+`state.yaml`. Son seul lecteur est `storyReadiness`, qui rend non prête une story concernée par une
+demande en attente. Une demande a donc un **effet** et zéro **visibilité** : ni le document du plan qui
+la lève, ni celui du PRD qu'elle vise ne la mentionnent. Reproduit avec `CR-001` du dossier mesuré,
+absent de `plan.md`.
+
+**8. La suite de tests casse avec le calendrier — corrigé le 28 novembre**, voir la première ligne de
+`## Faites`. Ce qu'il était : depuis le **20 novembre 2026**, `npm test` rendait 330
+passés et **4 échoués**, sans qu'une ligne ait changé : `exemple/plan/demo/state.yaml` fixe `IT-2` avec
+`end: "2026-11-20"` et sans `review`, donc `S58` se met à mordre et le constat surnuméraire apparaît
+dans le golden, dans `exemple/plan/demo/plan.md` et dans `evals/fixtures/repo-tache/plan/demo/plan.md`.
+La CI était verte le 10 novembre et la pull request suivante aurait échoué pour une raison étrangère à
+son contenu. Les deux issues envisagées touchaient toutes deux `exemple/`, que la consigne gèle ; la
+troisième, retenue, est que **le test avait tort de lire l'horloge**.
+
+**9. `S72` répète au lieu d'agréger, et c'est le défaut du rapport d'audit à l'identique.** La règle
+compare les tâches **deux à deux** dans une même itération (`sameWindow`) et sort un constat par paire
+qui partage un élément ou une opération. Sur ce backlog : **265 constats**, portés par **17 faits** —
+17 couples (itération, composant) — dont un seul en produit **91** : `IT-2` / `CP-07`, 14 tâches sur le
+même composant, soit toutes leurs paires. Le constat utile est « dans IT-2, 14 tâches touchent CP-07
+sans ordre déclaré » ; il est écrit 91 fois, et noie les 29 vérifications de NFR manquantes et la
+question bloquante dans la même liste. C'est exactement ce que le registre dit déjà, plus haut, de
+l'audit rendu sur un vrai BRD : « une règle de STRUCTURE qui parle partout décrit un trou », et
+l'écrire une fois par occurrence le transforme en bruit. La doctrine d'agrégation existe donc déjà et
+n'a pas été portée au contrôle du plan. À faire par groupe, avec son compte, et en nommant les
+premières paires comme le rapport d'audit nomme ses cinq premières sources.
+
+**Et une mesure qui a servi à ne pas faire.** Les dépendances entre stories ont été cherchées avant
+d'être laissées vides : 126 FR citées dans un champ « Déclencheur » du PRD donnent **92 liens** entre
+stories, dont **16 remonteraient vers un lot ultérieur**. Lus un par un, ces 16 ne sont pas des
+prérequis : « Intention enregistrée (EP-004) **ou** réponse reçue (FR-039) » est une alternative,
+« refus d'une demande source (FR-005), **notamment** » est un exemple, et « échec d'une étape (**hors**
+échecs d'environnement des gates, **traités par** FR-065) » est une exclusion — l'inverse exact d'une
+dépendance. Un document référence ses propres exigences ; il ne déclare pas d'ordre. Dériver
+mécaniquement aurait écrit de faux prérequis dans 94 issues, et la règle du PRD mesuré l'interdit
+d'avance : « une dépendance entre stories n'existe que pour un prérequis réel, jamais pour redire
+l'ordre de construction ». `depends_on` est donc resté vide, et c'est pourquoi `S72` parle.
 
 ## Écartées
 

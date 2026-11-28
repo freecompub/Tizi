@@ -83,7 +83,7 @@ entrypoints:
     argument_hint: "<initiative> [itération]"
     inputs:
       required: ["l'initiative"]
-      optional: ["la cadence (sprint ou flux) et la capacité", "l'itération à revoir"]
+      optional: ["la cadence (sprint ou flux) et la capacité", "la forme de lecture des stories (champs ou phrase)", "l'itération à revoir"]
     tools: [vscode/askQuestions, read, search, edit, execute, execute/runInTerminal, execute/getTerminalOutput, agent]
     handoffs: [tizi-backlog, tizi-impl]
 

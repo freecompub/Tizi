@@ -5,12 +5,13 @@
 //          Un identifiant ne s'écrit jamais seul dans un message, et sa formulation se lit ici.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { arr, loadState, fail, shLabel, label, PHASE_NOM, ingestedHandoffs, dossierDe, foisPosee, seuilRepetitions, dernierePosee, effectifs } from './lib/common.mjs';
+import { arr, loadState, fail, shLabel, label, PHASE_NOM, ingestedHandoffs, dossierDe, foisPosee, seuilRepetitions, dernierePosee, effectifs, pinToday } from './lib/common.mjs';
 import { phaseTrail, gateConditions } from './lib/gates.mjs';
 import { condenseOf, sessionsFor } from './lib/sessions.mjs';
 
 const args = process.argv.slice(2);
-const statePath = args.find(a => !a.startsWith('--') && !/^[A-Z]+-/.test(a));
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const statePath = args.find(a => !a.startsWith('--') && !/^[A-Z]+-/.test(a) && args[args.indexOf(a) - 1] !== '--today');
 if (!statePath) fail('Usage : node status.mjs <state.yaml> [--id ID[,ID…]]', 2);
 const s = loadState(statePath);
 
@@ -58,6 +59,13 @@ for (const c of COLLECTIONS) {
   // « sources : 10 — 10 — » : juste, illisible, donc recompté à la main. Le total suffit alors.
   const detail = by['—'] === items.length ? '' : ` — ${Object.entries(by).map(([k, n]) => `${n} ${k}`).join(', ')}`;
   out.push(`${c} : ${items.length}${detail}`);
+}
+// La forme de lecture des stories est une décision de l'équipe, pas un réglage par défaut : elle se
+// demande à la création du plan (`plan-builder/SKILL.md`, « Démarrage d'une session »). Le gabarit crée
+// le champ vide ; tant qu'il l'est, les documents se rendent en « Qui / Quoi / Pourquoi » — il faut bien
+// les rendre — et le point d'étape le DIT, au lieu de laisser un défaut passer pour un choix.
+if (doc === 'plan' && !s.settings?.story_format) {
+  out.push('', "Forme de lecture des stories : non choisie — les documents se rendent en « Qui / Quoi / Pourquoi ». La forme consacrée (« En tant que…, je veux…, afin de… ») se demande à l'équipe et s'écrit dans `settings.story_format` : `champs` ou `phrase`.");
 }
 // Le point d'étape disait la phase COURANTE et la porte PRÉCÉDENTE — les cinq dimensions de synthèse —
 // jamais la position dans la chaîne, ni ce qui reste avant la porte suivante. Au moment où l'utilisateur
