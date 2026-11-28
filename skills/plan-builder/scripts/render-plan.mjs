@@ -7,11 +7,12 @@
 // Usage : node render-plan.mjs <state.yaml> [--include-proposed]
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { arr, txt, table, list, loadState, writeOut, fail, prLabel, today, humanReviewFooter, approxTokens, ecrit } from './lib/common.mjs';
+import { arr, txt, table, list, loadState, writeOut, fail, prLabel, today, humanReviewFooter, approxTokens, ecrit, pinToday } from './lib/common.mjs';
 import { checkPlan, storyReadiness, taskCycles, coverage, iterationStats, capacitySuggestion, riskSize, plannedAttention, coverageRows, contextFindings } from './lib/rules.mjs';
 
 const args = process.argv.slice(2);
-const statePath = args.find(a => !a.startsWith('--'));
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const statePath = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--today');
 const includeProposed = args.includes('--include-proposed');
 if (!statePath) fail('Usage : node render-plan.mjs <state.yaml> [--include-proposed]', 2);
 const s = loadState(statePath);

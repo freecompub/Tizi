@@ -8,7 +8,6 @@ export const arr = v => (Array.isArray(v) ? v : []);
 export const txt = v => (v === undefined || v === null || v === '' ? '—' : String(v));
 export const cell = v => txt(v).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 export const byId = coll => new Map(arr(coll).map(x => [x.id, x]));
-export const today = () => new Date().toISOString().slice(0, 10);
 
 // `posee` dit ce qui est arrivé à une QUESTION : chaque fois qu'elle est partie, avec sa date et son
 // canal. Le champ vit ici et non dans le catalogue parce que le point d'étape le lit autant que la
@@ -16,6 +15,27 @@ export const today = () => new Date().toISOString().slice(0, 10);
 // `REPETITIONS` passages sans réponse, une question cesse d'être une question : voir S120.
 export const REPETITIONS = 3;
 export const JOUR = /^\d{4}-\d{2}-\d{2}$/;
+
+// `today()` lit l'horloge du monde, SAUF si un script en lecture seule l'a figée par `--today`.
+// Pourquoi : un test qui compare un artefact figé à ce que son générateur produit dépendait du JOUR où
+// il tournait. Mesuré le 28 novembre 2026 — quatre tests rouges depuis le 20, parce que `IT-2` de
+// `exemple/plan/demo` finit ce jour-là et que `S58` s'est mise à mordre, dix jours après le dernier
+// commit. Les données de l'exemple n'étaient pas fausses : elles avaient vieilli, et c'est le test qui
+// avait tort de lire l'horloge.
+// `pinToday` n'est appelée que par les scripts qui LISENT : `lint`, `render-*`, `next-step`, `status`.
+// Les scripts qui ÉCRIVENT une date dans un état — `freeze-version`, `choose-path`, `block`, `defect`,
+// `record-pr`, `session-capture` — ne l'appellent pas, et c'est la moitié qui compte : aucune date
+// inscrite dans un dossier ne peut être forgée par un drapeau de ligne de commande.
+let fige = '';
+export function pinToday(argv = process.argv) {
+  const i = argv.indexOf('--today');
+  if (i < 0) return '';
+  const v = argv[i + 1] ?? '';
+  if (!JOUR.test(v)) fail(`--today attend une date AAAA-MM-JJ, reçu « ${v || '—'} »`, 2);
+  fige = v;
+  return v;
+}
+export const today = () => fige || new Date().toISOString().slice(0, 10);
 // Deux lectures du même champ : tout ce qui y est écrit, que S119 vérifie un à un, et ce qui COMPTE —
 // un passage sans date lisible ne se situe pas dans le temps, donc il ne compte ni pour la répétition
 // ni pour l'attente, exactement ce que son constat annonce.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, cpSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
-import { ROOT, sandbox, node, script, golden, lintSignature, tempDir, FIX, SKILLS } from './helpers.mjs';
+import { ROOT, sandbox, node, script, golden, lintSignature, tempDir, FIX, SKILLS, AU_JOUR_FIGE } from './helpers.mjs';
 
 const DOCS = { brd: 'brd-builder', prd: 'prd-builder', sad: 'sad-builder', plan: 'plan-builder' };
 const RENDER = { brd: ['render-brd.mjs', 'brd.md'], prd: ['render-prd.mjs', 'prd.md'], sad: ['render-sad.mjs', 'sad.md'], plan: ['render-plan.mjs', 'plan.md'] };
@@ -12,7 +12,7 @@ const RENDER = { brd: ['render-brd.mjs', 'brd.md'], prd: ['render-prd.mjs', 'prd
 for (const [doc, skill] of Object.entries(DOCS)) {
   test(`${doc} : la vérification émet exactement les constats attendus`, () => {
     const dir = sandbox();
-    const r = node(script(skill, 'lint.mjs'), [`${doc}/demo/state.yaml`], { cwd: dir });
+    const r = node(script(skill, 'lint.mjs'), [`${doc}/demo/state.yaml`, ...AU_JOUR_FIGE], { cwd: dir });
     assert.equal(r.code, 0, r.err);
     golden(`lint-${doc}`, lintSignature(r.out));
   });
@@ -303,7 +303,7 @@ for (const racine of ['exemple', join('evals', 'fixtures')]) {
     for (const etat of etatsVivants(dir)) {
       const doc = /^document:\s*(\w+)/m.exec(readFileSync(etat, 'utf8'))?.[1];
       if (!DOCS[doc]) continue;                // `impl` et `test` n'ont pas de générateur de document
-      const r = node(script(DOCS[doc], RENDER[doc][0]), [relative(dir, etat)], { cwd: dir });
+      const r = node(script(DOCS[doc], RENDER[doc][0]), [relative(dir, etat), ...AU_JOUR_FIGE], { cwd: dir });
       assert.equal(r.code, 0, `render-${doc}.mjs a échoué sur ${relative(dir, etat)} : ${r.err}`);
       rendus++;
     }

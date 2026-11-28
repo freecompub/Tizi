@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, node, sandbox, script, tempDir } from './helpers.mjs';
+import { ROOT, node, sandbox, script, tempDir, AU_JOUR_FIGE } from './helpers.mjs';
 import yaml from '../skills/brd-builder/scripts/lib/vendor/js-yaml.mjs';
 
 const front = f => yaml.load(readFileSync(f, 'utf8').split(/^---$/m)[1]);
@@ -127,12 +127,12 @@ for (const target of ['claude', 'copilot', 'both']) test(`génération des point
 
 test('étape suivante calculée sur l\'exemple', () => {
   const dir = sandbox();
-  const r = node(script('brd-builder', 'next-step.mjs'), ['.', '--json'], { cwd: dir });
+  const r = node(script('brd-builder', 'next-step.mjs'), ['.', '--json', ...AU_JOUR_FIGE], { cwd: dir });
   assert.equal(r.code, 0, r.err);
   const by = Object.fromEntries(JSON.parse(r.out).map(x => [x.slug, x]));
   assert.equal(by.demo.next.entry, 'tizi-impl');
   assert.equal(by.green.next.entry, 'tizi-sad', 'une conception seule repart de la conception, pas du BRD');
-  const repo = node(script('brd-builder', 'next-step.mjs'), ['.', '--json'], { cwd: join(dir, 'repo') });
+  const repo = node(script('brd-builder', 'next-step.mjs'), ['.', '--json', ...AU_JOUR_FIGE], { cwd: join(dir, 'repo') });
   assert.equal(JSON.parse(repo.out).find(x => x.slug === 'demo').next.entry, 'tizi-test');
 });
 

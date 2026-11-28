@@ -7,11 +7,12 @@
 // Usage : node render-sad.mjs <state.yaml> [--include-proposed]
 import { dirname, join } from 'node:path';
 import yaml from './lib/vendor/js-yaml.mjs';
-import { arr, txt, table, list, loadState, writeOut, fail, prLabel, today, humanReviewFooter } from './lib/common.mjs';
+import { arr, txt, table, list, loadState, writeOut, fail, prLabel, today, humanReviewFooter, pinToday } from './lib/common.mjs';
 import { checkSad, coverage, coverageRows } from './lib/rules.mjs';
 
 const args = process.argv.slice(2);
-const statePath = args.find(a => !a.startsWith('--'));
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const statePath = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--today');
 const includeProposed = args.includes('--include-proposed');
 if (!statePath) fail('Usage : node render-sad.mjs <state.yaml> [--include-proposed]', 2);
 const s = loadState(statePath);

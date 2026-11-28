@@ -2,11 +2,12 @@
 // Génère prd/<slug>/prd.md à partir de prd/<slug>/state.yaml (source de vérité).
 // Usage : node render-prd.mjs <state.yaml> [--include-proposed]
 import { dirname, join } from 'node:path';
-import { arr, txt, table, list, loadState, writeOut, fail, prLabel, PRIORITY_ORDER, today, humanReviewFooter } from './lib/common.mjs';
+import { arr, txt, table, list, loadState, writeOut, fail, prLabel, PRIORITY_ORDER, today, humanReviewFooter, pinToday } from './lib/common.mjs';
 import { checkPrd, coverage, coverageRows } from './lib/rules.mjs';
 
 const args = process.argv.slice(2);
-const statePath = args.find(a => !a.startsWith('--'));
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const statePath = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--today');
 const includeProposed = args.includes('--include-proposed');
 if (!statePath) fail('Usage : node render-prd.mjs <state.yaml> [--include-proposed]', 2);
 const s = loadState(statePath);

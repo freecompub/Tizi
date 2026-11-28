@@ -5,12 +5,13 @@
 //          Un identifiant ne s'écrit jamais seul dans un message, et sa formulation se lit ici.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { arr, loadState, fail, shLabel, label, PHASE_NOM, ingestedHandoffs, dossierDe, foisPosee, seuilRepetitions, dernierePosee, effectifs } from './lib/common.mjs';
+import { arr, loadState, fail, shLabel, label, PHASE_NOM, ingestedHandoffs, dossierDe, foisPosee, seuilRepetitions, dernierePosee, effectifs, pinToday } from './lib/common.mjs';
 import { phaseTrail, gateConditions } from './lib/gates.mjs';
 import { condenseOf, sessionsFor } from './lib/sessions.mjs';
 
 const args = process.argv.slice(2);
-const statePath = args.find(a => !a.startsWith('--') && !/^[A-Z]+-/.test(a));
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const statePath = args.find(a => !a.startsWith('--') && !/^[A-Z]+-/.test(a) && args[args.indexOf(a) - 1] !== '--today');
 if (!statePath) fail('Usage : node status.mjs <state.yaml> [--id ID[,ID…]]', 2);
 const s = loadState(statePath);
 

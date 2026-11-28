@@ -5,12 +5,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import yaml from './lib/vendor/js-yaml.mjs';
-import { humanReviewFooter, shLabel, PHASE_NOM } from './lib/common.mjs';
+import { humanReviewFooter, shLabel, PHASE_NOM, pinToday } from './lib/common.mjs';
 import { porteDe } from './lib/gates.mjs';
 import { checkBrd, coverage, evidenceOf, brSources, coverageRows } from './lib/rules.mjs';
 
 const args = process.argv.slice(2);
-const statePath = args.find(a => !a.startsWith('--'));
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const statePath = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--today');
 const includeProposed = args.includes('--include-proposed');
 if (!statePath) {
   console.error('Usage : node render-brd.mjs <state.yaml> [--include-proposed]');

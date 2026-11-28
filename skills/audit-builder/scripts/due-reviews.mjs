@@ -4,9 +4,13 @@
 // Usage : node due-reviews.mjs [racine] [--json]
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { arr, loadState } from './lib/common.mjs';
+import { arr, loadState, today as aujourdhui } from './lib/common.mjs';
 
-export function dueReviews(root = '.', today = new Date().toISOString().slice(0, 10)) {
+// Le jour par défaut vient de `today()` et non de l'horloge directement : un script en lecture seule
+// peut le figer (`--today`), et sans ça le point d'étape et l'étape suivante changeaient de réponse
+// tout seuls — c'est ce qui faisait rougir le test de l'étape suivante dix jours après le dernier
+// commit. Un appelant peut toujours passer sa propre date.
+export function dueReviews(root = '.', today = aujourdhui()) {
   const out = [];
   if (!existsSync(join(root, 'plan'))) return out;
   for (const slug of readdirSync(join(root, 'plan'))) {

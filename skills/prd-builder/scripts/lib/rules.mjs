@@ -6,7 +6,7 @@
 // complété de règles qui demandent du jugement. Une règle n'est définie qu'ici, jamais ailleurs.
 //
 // Sources : Constantinidis (check-list de bonne formulation, ch. 13) ; BABOK v3 (7.2 Verify Requirements).
-import { arr, PHASE_NOM, portesFranchies, JOUR, passagesPosee, foisPosee, seuilRepetitions, ecrit, effectifDe, entendusDe } from './common.mjs';
+import { arr, PHASE_NOM, portesFranchies, JOUR, passagesPosee, foisPosee, seuilRepetitions, ecrit, effectifDe, entendusDe, today } from './common.mjs';
 import { porteDe, seuilsDe, derogationDe, derogationsDe, cleDerogation, verdictSeuil, INDICATIF } from './gates.mjs';
 
 // ── Règles de rédaction (portent sur un énoncé) ─────────────────────────────
@@ -289,7 +289,10 @@ export const connecteursDe = s => {
   return arr(brut).map(x => String(x ?? '').trim().toLowerCase()).filter(Boolean);
 };
 const JOURS = 86400000;
-const joursDepuis = d => Math.floor((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(d)) / JOURS);
+// `today()` et non `new Date()` : le catalogue lisait l'horloge du monde en deux endroits, et une règle
+// qui compare une date à « aujourd'hui » rend donc un verdict qui change tout seul. Un script en
+// lecture seule peut figer cette date (`--today`), ce qui rend les artefacts figés vérifiables.
+const joursDepuis = d => Math.floor((Date.parse(today()) - Date.parse(d)) / JOURS);
 
 // L'attente n'est pas éternelle, et c'est le vrai apport du seuil. `sollicitée` + date vaut
 // « non mesuré » — une question qui vit, que la porte ne compte pas contre le dossier. Mais une
@@ -1409,7 +1412,7 @@ export function checkPlan(s, refs = {}) {
     if (preuves.length) out.push({ rule: 'S130', id: it.id, message: `itération sans but (${preuves.join(', ')}) : un engagement porte sur quelque chose — l'équipe s'engage à atteindre le but, le commanditaire s'engage à ne pas le changer en cours de route — et les deux documents de revue s'ouvrent sur « Objectif de l'itération : — »` });
   }
   // Revues et releases (S58, S59)
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = today();
   iterations.forEach((it, i, all) => {
     const ended = it.status === 'terminé' || (it.end && String(it.end).slice(0, 10) < todayStr);
     if (ended && !it.review?.team?.date) out.push({ rule: 'S58', id: it.id, message: `itération ${it.status === 'terminé' ? 'terminée' : 'dont la date de fin est passée'} sans sprint review (/tizi-sprint-review)` });

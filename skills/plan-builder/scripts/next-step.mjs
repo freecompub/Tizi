@@ -4,14 +4,15 @@
 // Usage : node next-step.mjs [racine du dépôt] [--initiative <slug>] [--json]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { arr, loadState, rootArg, table } from './lib/common.mjs';
+import { arr, loadState, rootArg, table, pinToday } from './lib/common.mjs';
 import yaml from './lib/vendor/js-yaml.mjs';
 import { condenseOf, sessionsFor } from './lib/sessions.mjs';
 import { loadPath } from './choose-path.mjs';
 import { dueReviews } from './due-reviews.mjs';
 
 const args = process.argv.slice(2);
-const root = rootArg(args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--initiative'),
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const root = rootArg(args.find(a => !a.startsWith('--') && !['--initiative', '--today'].includes(args[args.indexOf(a) - 1])),
   'Usage : node next-step.mjs [racine] [--initiative <slug>] [--json] — pour le dépôt courant : node next-step.mjs .');
 const only = args.includes('--initiative') ? args[args.indexOf('--initiative') + 1] : '';
 // `doc` est le DOSSIER sur le disque, pas la clé du document : l'étape 6 vit dans `qa/`, son état

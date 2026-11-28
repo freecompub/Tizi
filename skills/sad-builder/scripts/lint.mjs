@@ -7,11 +7,12 @@
 //   --json : sortie machine
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { loadState, fail, ingestedHandoffs } from './lib/common.mjs';
+import { loadState, fail, ingestedHandoffs, pinToday } from './lib/common.mjs';
 import { checkState, abstentions, STRUCT_RULES } from './lib/rules.mjs';
 
 const args = process.argv.slice(2);
-const statePath = args.find(a => !a.startsWith('--') && !/^[A-Z]+-/.test(a));
+pinToday(args);   // `--today` : horloge figée, scripts en lecture seule uniquement (lib/common.mjs)
+const statePath = args.find(a => !a.startsWith('--') && !/^[A-Z]+-/.test(a) && args[args.indexOf(a) - 1] !== '--today');
 if (!statePath) fail('Usage : node lint.mjs <state.yaml> [--id ID[,ID…]] [--json]', 2);
 const idArg = args.includes('--id') ? args[args.indexOf('--id') + 1] : '';
 const only = new Set(idArg.split(',').filter(Boolean));

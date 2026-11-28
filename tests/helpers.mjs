@@ -11,6 +11,19 @@ export const SKILLS = join(ROOT, 'skills');
 export const FIX = join(ROOT, 'tests', 'fixtures');
 export const script = (skill, name) => join(SKILLS, skill, 'scripts', name);
 
+// Les artefacts FIGÉS du dépôt — les golden, les documents d'`exemple/` et de `evals/fixtures/` — se
+// vérifient à la date à laquelle ils ont été produits, pas au jour où le test tourne. Sans ça la suite
+// dépend du calendrier : le 20 novembre 2026, `IT-2` d'`exemple/plan/demo` est arrivée à échéance,
+// `S58` s'est mise à mordre et QUATRE tests sont passés au rouge sans qu'une ligne du dépôt ait changé,
+// dix jours après le dernier commit. Les données de l'exemple n'étaient pas fausses : elles avaient
+// vieilli, et c'était le test qui avait tort de lire l'horloge.
+// `--today` n'est accepté que par les scripts en LECTURE SEULE (`lint`, `render-*`, `next-step`,
+// `status`) : aucune date inscrite dans un dossier ne peut être forgée par un drapeau.
+// Pour déplacer cette date, il faut régénérer les artefacts avec elle (`npm run test:update-golden`,
+// puis `render-<doc>.mjs --today <date>` sur les états d'`exemple/` et d'`evals/fixtures/`).
+export const DATE_DES_ARTEFACTS = '2026-11-10';
+export const AU_JOUR_FIGE = ['--today', DATE_DES_ARTEFACTS];
+
 // Rend une copie entièrement modifiable : cpSync preserve les modes, et freeze-version.mjs met les
 // versions figees en lecture seule (0o444). Git ne porte pas ce mode : la suite passerait sur un clone
 // neuf et echouerait dans l'arbre de travail ou le gel a eu lieu. On le neutralise sur la copie.
