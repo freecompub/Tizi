@@ -42,6 +42,7 @@ une intention, une incertitude est un fait qu'on croit sans l'avoir vu.
 
 | Piste | Date | Où |
 |---|---|---|
+| **Un verdict ne dépend plus de l'endroit d'où on lance la commande.** Trois constats, une seule maladie, reproduits le 29 novembre sur le dépôt lui-même avant correction. *C1* — le garde-fou TDD s'ancrait sur le `cwd` du hook : depuis un sous-répertoire, `impl/config.yaml` n'y était pas et il sortait en code 0, « dépôt sans impl-builder ». **Il se désarmait tout seul, en silence, au premier `cd`** : sur `exemple/repo`, `src/api/x.js` hors périmètre de la tâche était refusé depuis la racine du dépôt et **autorisé depuis `src/`**. Il s'ancre maintenant sur le plus proche répertoire qui porte `impl/config.yaml` — pas le dépôt Git, car `impl/` n'est pas forcément à sa racine — et chaque chemin écrit s'y ramène avant d'être classé. *Défaut 3 de l'essai sur skwad* — `ingestedHandoffs` passait `source_brd.path` et `source_prd.path` **tels quels**, donc résolus depuis le répertoire courant, alors qu'ils sont écrits relativement à la racine du projet : sur `exemple/prd/demo/state.yaml`, sans rien y changer, **aucun constat depuis la racine et `S53 handoff ingéré introuvable` depuis `prd/demo/`**. La racine se déduit désormais du chemin de l'état (`racineDepuisEtat`, versions figées comprises), et le chemin **affiché** reste celui que l'état déclare — c'est lui qu'il faudra corriger. *C2* — quatre lectures non protégées sortaient en code 1, et **ce code n'a pas le même sens chez les deux hôtes** : Claude Code le traite en erreur non bloquante et **laisse passer** l'écriture, Copilot refuse l'appel sur toute sortie non nulle. Un `impl/config.yaml` mal formé ouvrait donc le garde-fou d'un côté et gelait le travail de l'autre. Chacune rend maintenant un **refus qui nomme le fichier à réparer**, plus un filet sur l'imprévu : un garde-fou se trompe du côté de l'arrêt. L'audit en comptait trois ; la quatrième — le journal des exécutions — ne se lit qu'avec un chemin dans le périmètre de la tâche, donc après les refus qui précèdent, et c'est ce qui l'avait cachée. Trois tests ajoutés, **vérifiés rouges sur le code d'avant** : le même état et le même fichier rendent le même verdict depuis quatre répertoires, un handoff réellement absent se constate de partout (sans quoi résoudre contre une racine introuvable aurait rendu « aucun constat » partout — le filet recousu autour du trou), et un fichier illisible ne sort jamais en code 1 | 29 novembre 2026 | `le-verdict-ne-depend-plus-du-repertoire` |
 | **La suite de tests ne lit plus l'horloge du monde.** Depuis le 20 novembre 2026, `npm test` rendait 330 passés et **4 échoués** sans qu'une ligne du dépôt ait changé : `IT-2` d'`exemple/plan/demo` finit ce jour-là, `S58` s'est mise à mordre, et le constat surnuméraire a fait dériver le golden, le document d'`exemple/` et celui d'`evals/fixtures/`. Les données de l'exemple n'étaient pas fausses — elles avaient vieilli —, et les deux corrections évidentes touchaient toutes deux `exemple/`, que la consigne gèle. Le vrai défaut était ailleurs : **un test qui dépend du jour où il tourne**. Le catalogue lisait l'horloge **directement** en deux endroits (`rules.mjs`, le comparateur de `S58` et `joursDepuis`) et `due-reviews.mjs` en défaut de paramètre — trois lectures qu'aucun appelant ne pouvait fixer. Tout passe maintenant par `today()`, qu'un drapeau `--today` fige, et **les seuls scripts qui l'acceptent sont ceux qui LISENT** : `lint`, `render-*`, `next-step`, `status`, `forecast`. Les scripts qui écrivent une date dans un état — `freeze-version`, `choose-path`, `block`, `defect`, `close-sprint`, `session-capture` — ne l'appellent pas, vérifié un par un : aucune date inscrite dans un dossier ne peut être forgée par un drapeau de ligne de commande. Les artefacts figés se vérifient à `DATE_DES_ARTEFACTS` (`tests/helpers.mjs`), la date à laquelle ils ont été produits, et la déplacer demande de les régénérer avec elle. Résultat : **334 tests passent, 0 échec**, sans qu'une ligne d'`exemple/` ni un seul golden ait été touché — c'est la preuve que la correction était au bon endroit | 28 novembre 2026 | `la-forme-des-stories-se-demande` |
 | **La forme de lecture des stories se demande, au lieu d'être servie par le gabarit.** `settings.story_format` existait depuis la 0.10.0 avec ses deux valeurs, et personne ne le choisissait : le gabarit le servait à `champs`, `render-plan.mjs` retombait sur `champs` quand il manquait, et la forme dans laquelle une équipe lit ses propres stories était donc décidée par un défaut dont elle n'avait pas idée. Mesuré sur le backlog de skwad : **94 stories sorties en « Qui / Quoi / Pourquoi » sans que la question soit posée une seule fois**, et l'utilisateur l'a relevé lui-même — « on avait pas changé le format des US ? ». La forme se demande maintenant **à la création du plan, avec la cadence et la release, en un seul appel** de l'outil de questions (trois choix fermés, `references/questions.md`), le champ **naît vide** parce qu'une valeur servie par le gabarit passe pour une décision prise, et `status.mjs` dit que la forme n'est pas choisie tant qu'elle ne l'est pas. `render-plan.mjs` passe de `??` à `\|\|` : sans ça la chaîne vide traversait le défaut et faisait échouer le rendu d'un plan neuf. Vérifié : les deux formes se rendent avec leurs élisions, le point d'étape se tait dès que la forme est choisie, un plan sans le champ se rend comme avant | 28 novembre 2026 | `la-forme-des-stories-se-demande` |
 | **Le rapport d'audit dit ce qui manque, ce qui n'a jamais été ouvert, et quoi reprendre.** Demandé par l'utilisateur après lecture du premier rapport rendu sur un **vrai** BRD de 500 lignes écrit par un autre outil, et mesuré sur lui : **141 constats**, dont **125 — 89 % — venus de quatre règles** qui répétaient la même chose. Trois défauts : le rapport répétait au lieu d'agréger (« aucune des 34 règles métier n'a de responsable » est un constat grave sur un corpus de règles de souscription ; l'écrire 34 fois le transforme en bruit) ; il n'avait aucune hiérarchie (« personne ne tranche le périmètre » et « il y a un « et » dans la phrase » sur la même ligne, triées par identifiant) ; et il **enfreignait sa propre doctrine** — `L08` exigeait « doit / devra » sur 17 énoncés sur 17 alors que le document tenait parfaitement la forme BABOK « Disposer de… afin de… ». Une règle de RÉDACTION qui parle sur tout un corpus décrit un style, pas un défaut ; une règle de STRUCTURE qui parle partout décrit un trou — l'asymétrie est la doctrine. Le rapport s'ouvre maintenant sur **ce qui manque** (une fois, avec sa portée, et la famille nommée par le préfixe du document audité), sur les **zones d'ombre jamais ouvertes** — la seule partie qui vient de ce qui n'est PAS écrit : le document mesuré posait onze questions et ne se demandait jamais si quelqu'un avait parlé à un souscripteur, alors qu'aucune de ses huit parties prenantes ne l'avait été —, puis sur **quoi reprendre**, dans un ordre **mécanique** (aucun catalogue de gravités écrit à la main : il dériverait du premier). La typologie des zones d'ombre n'existait qu'en prose dans quatre références : elle entre au catalogue (`ZONES_TYPES`), générée depuis elles et verrouillée par un test. Et **un code de règle ne se livre plus jamais nu** : « L08 » n'est clair que pour qui tient le catalogue | 9 novembre 2026 | `le-rapport-d-audit-dit-ce-qui-manque` |
@@ -469,11 +470,14 @@ une intention, une incertitude est un fait qu'on croit sans l'avoir vu.
   écrit sur une pile non reconnue, le garde-fou refuse `brd/<slug>/state.yaml` (code 2, mesuré) : dans un
   dépôt adopté, l'amont est gelé, et le seul remède offert est une dérogation globale de 60 minutes.
 
-  Quatre autres constats confirmés par exécution, et qui demandent une décision plus qu'un correctif :
-  *C1* le garde-fou s'ancre sur `h.cwd`, donc un `cd` le désactive en silence (le même fichier passe
-  depuis un sous-dossier et est refusé depuis la racine) ; *C2* trois lectures non protégées sortent en
-  code 1, ce qui **ouvre** le garde-fou sous Claude Code et **gèle** le travail sous Copilot, contre la
-  promesse de verdicts identiques ; *C6* `adopt.mjs --inclure fixtures/app .` adopte `fixtures/app` et
+  Quatre autres constats confirmés par exécution, et qui demandent une décision plus qu'un correctif.
+  **`C1` et `C2` sont corrigés le 29 novembre** (première ligne des pistes faites), avec le défaut 3 de
+  l'essai sur skwad : c'était la même maladie, et ils ne demandaient pas un arbitrage mais une ancre.
+  Ce qu'ils étaient : *C1* le garde-fou s'ancre sur `h.cwd`, donc un `cd` le désactive en silence (le
+  même fichier passe depuis un sous-dossier et est refusé depuis la racine) ; *C2* trois lectures non
+  protégées sortent en code 1, ce qui **ouvre** le garde-fou sous Claude Code et **gèle** le travail
+  sous Copilot, contre la promesse de verdicts identiques — il y en avait quatre. Restent : *C6*
+  `adopt.mjs --inclure fixtures/app .` adopte `fixtures/app` et
   non la racine ; *C4* la porte de PR exécute en CI des commandes lues dans `impl/config.yaml`, qui est
   versionné, modifiable par n'importe quelle PR et hors de la signature de la constitution — c'est le
   constat nº 5 du 22 octobre, toujours ouvert et désormais localisé.
@@ -821,7 +825,7 @@ plus loin, quand le plan n'a rien à planifier. Le script doit dire combien d'é
 dehors faute d'être validés, et un handoff sans aucune FR mérite un refus.
 
 **3. Le SAD résout `source_prd.path` depuis le répertoire courant, le plan depuis le dossier de
-l'état.** `ingestedHandoffs` (`lib/common.mjs:251`) fait `join(d, refs.paths[k])` pour le plan et
+l'état.** — **corrigé le 29 novembre 2026**, avec *C1* et *C2* de l'audit du 8 novembre. `ingestedHandoffs` (`lib/common.mjs:251`) fait `join(d, refs.paths[k])` pour le plan et
 passe `s.source_prd.path` tel quel pour le SAD. Reproduit sur le même état : `S53 handoff ingéré
 introuvable` depuis le dossier parent, aucun constat depuis la racine du dossier. Un contrôle
 d'intégrité dont le verdict dépend de l'endroit d'où on lance la commande ne protège rien. Même
@@ -889,6 +893,25 @@ dépendance. Un document référence ses propres exigences ; il ne déclare pas 
 mécaniquement aurait écrit de faux prérequis dans 94 issues, et la règle du PRD mesuré l'interdit
 d'avance : « une dépendance entre stories n'existe que pour un prérequis réel, jamais pour redire
 l'ordre de construction ». `depends_on` est donc resté vide, et c'est pourquoi `S72` parle.
+
+### Le reste de la famille « ancré sur le répertoire courant » (29 novembre)
+
+Les trois constats de verdict corrigés le 29 novembre ne couvrent pas toute la famille. Quatre scripts
+résolvent encore `source_plan.path` ou `s.config` **depuis le répertoire courant** :
+`impl-builder/start-task.mjs`, `pr-gate.mjs`, `review-context.mjs` et `test-builder/release-matrix.mjs`.
+Ils ne sont pas dans le même cas, et c'est pourquoi la même correction ne leur a pas été appliquée :
+ils **échouent bruyamment** depuis un autre répertoire (« source_plan.path est vide ou introuvable »)
+au lieu de rendre un verdict faux en silence. Personne n'a été trompé par eux.
+
+Et la correction d'une ligne y serait **pire que le défaut**. `pr-gate.mjs --run` exécute en CI les
+commandes de suites lues dans `impl/config.yaml` (`node --test … test/unit/*.test.js`) : ces commandes
+sont relatives au répertoire courant **par nature**. Résoudre la configuration contre la racine du
+projet sans déplacer l'exécution avec elle ferait trouver la bonne configuration et lancer les tests au
+mauvais endroit — un échec bruyant remplacé par un demi-succès. Deux réponses possibles, à trancher :
+se placer à la racine déduite de l'état avant d'exécuter, ou **refuser** quand le répertoire courant
+n'est pas cette racine, en la nommant. La seconde est plus sûre et plus honnête ; la première est plus
+commode. Dans les deux cas c'est un changement de comportement sur des scripts qui écrivent, pas une
+ancre à poser, et ça se décide avant de l'écrire.
 
 ## Écartées
 
