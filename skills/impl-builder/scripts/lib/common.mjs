@@ -1,7 +1,7 @@
 // Utilitaires partagés par les scripts du BRD Builder.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, join, basename } from 'node:path';
+import { dirname, join, basename, resolve, isAbsolute } from 'node:path';
 import yaml from './vendor/js-yaml.mjs';
 
 export const arr = v => (Array.isArray(v) ? v : []);
@@ -258,18 +258,43 @@ export function verifyHandoff(path, frozenStatePath) {
   return { ok: problems.length === 0, sha256: actual, problems };
 }
 
+// La racine du projet DÉDUITE DU CHEMIN DE L'ÉTAT, jamais du répertoire courant : un état
+// d'initiative vit en `<racine>/<document>/<slug>/state.yaml`, et une version figée en
+// `<racine>/<document>/<slug>/versions/<version>/state.yaml`. Le chemin est résolu en absolu d'abord,
+// sinon `state.yaml` tout court (lancé depuis le dossier de l'initiative) ne porte pas assez de
+// segments pour qu'on les compte.
+//
+// Pourquoi cette fonction existe : les chemins que l'état enregistre — `source_brd.path`,
+// `source_prd.path` — sont relatifs à cette racine, et `ingestedHandoffs` les passait TELS QUELS, donc
+// résolus depuis le répertoire courant. Mesuré le 29 novembre 2026 sur `exemple/prd/demo/state.yaml`,
+// sans rien y changer : aucun constat depuis la racine du projet, `S53 handoff ingéré introuvable`
+// depuis `prd/demo/`. Un contrôle d'intégrité dont le verdict dépend de l'endroit d'où on lance la
+// commande ne protège rien — il annonce l'altération quand on se déplace, et se taira le jour où le
+// handoff aura vraiment disparu si l'on se tient au bon endroit.
+export function racineDepuisEtat(statePath) {
+  let d = dirname(resolve(statePath));                                  // <racine>/<document>/<slug>
+  if (basename(dirname(d)) === 'versions') d = dirname(dirname(d));     // ou .../versions/<version>
+  return dirname(dirname(d));
+}
+
 // Les handoffs qu'un état déclare avoir ingérés, vérifiés. Le contrôle vivait dans `lint.mjs`, hors du
 // catalogue : `status.mjs` ne pouvait donc pas le faire, et la condition « aucun avertissement » de la
 // porte en annonçait moins que le lint — mesuré 27 contre 29 sur un plan dont les handoffs amont ont
 // bougé. Deux scripts qui comptent la même chose la comptent au même endroit.
 // L'I/O reste ici, `lib/rules.mjs` ne lit aucun fichier : il reçoit le résultat.
+// Le chemin AFFICHÉ reste celui que l'état déclare — c'est lui qu'il faudra corriger —, et le chemin
+// LU est résolu contre la racine du projet pour le PRD et la conception, contre le dossier de l'état
+// pour le plan (c'est là que `refs.yaml` est écrit, et `ingest-handoffs.mjs` y relève des chemins
+// relatifs à ce dossier). Dans les deux cas le verdict ne dépend plus que des fichiers.
 export function ingestedHandoffs(s, statePath, refs = {}) {
   const d = dirname(statePath);
+  const racine = racineDepuisEtat(statePath);
+  const sous = (base, p) => (isAbsolute(p) ? p : join(base, p));
   const liste = [];
-  if (s?.document === 'prd' && s.source_brd?.path) liste.push([s.source_brd.path, s.source_brd.sha256]);
-  if (s?.document === 'sad' && s.source_prd?.path) liste.push([s.source_prd.path, s.source_prd.sha256]);
-  if (s?.document === 'plan') for (const k of ['prd', 'sad']) if (refs?.paths?.[k]) liste.push([join(d, refs.paths[k]), refs.sha256?.[k]]);
-  return liste.map(([path, recorded]) => ({ path, recorded, present: existsSync(path), ...verifyHandoff(path) }));
+  if (s?.document === 'prd' && s.source_brd?.path) liste.push([s.source_brd.path, sous(racine, s.source_brd.path), s.source_brd.sha256]);
+  if (s?.document === 'sad' && s.source_prd?.path) liste.push([s.source_prd.path, sous(racine, s.source_prd.path), s.source_prd.sha256]);
+  if (s?.document === 'plan') for (const k of ['prd', 'sad']) if (refs?.paths?.[k]) liste.push([join(d, refs.paths[k]), sous(d, refs.paths[k]), refs.sha256?.[k]]);
+  return liste.map(([path, lu, recorded]) => ({ path, recorded, present: existsSync(lu), ...verifyHandoff(lu) }));
 }
 
 // Empreinte d'un état de plan hors approbations de backlog : enregistrer une approbation ne change pas cette empreinte,

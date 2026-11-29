@@ -1,7 +1,7 @@
 // Chaîne BRD → PRD → conception → plan → exécution : vérification, rendu, intégrité des handoffs, verrous.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, cpSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, cpSync, mkdirSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import { ROOT, sandbox, node, script, golden, lintSignature, tempDir, FIX, SKILLS, AU_JOUR_FIGE } from './helpers.mjs';
@@ -316,3 +316,45 @@ for (const racine of ['exemple', join('evals', 'fixtures')]) {
     }
   });
 }
+
+// Le verdict d'un contrôle d'intégrité ne doit pas dépendre de l'endroit d'où on lance la commande.
+// `ingestedHandoffs` passait `source_brd.path` et `source_prd.path` TELS QUELS — donc résolus depuis le
+// répertoire courant —, alors que ces chemins sont écrits relativement à la racine du projet. Mesuré le
+// 29 novembre 2026 sur `exemple/prd/demo/state.yaml`, sans rien y changer : aucun constat depuis la
+// racine, `S53 handoff ingéré introuvable` depuis `prd/demo/`. Un contrôle qui annonce l'altération
+// quand on se déplace se taira le jour où le handoff aura vraiment disparu, si l'on se tient au bon
+// endroit — c'est le défaut 3 de l'essai sur un document écrit ailleurs, même famille que C1.
+for (const [doc, skill] of Object.entries(DOCS)) {
+  test(`${doc} : le même état rend le même verdict depuis n'importe quel répertoire`, () => {
+    const dir = sandbox();
+    const depuis = [
+      ['la racine du projet', dir, `${doc}/demo/state.yaml`],
+      [`${doc}/`, join(dir, doc), 'demo/state.yaml'],
+      [`${doc}/demo/`, join(dir, doc, 'demo'), 'state.yaml'],
+      ['un répertoire hors du projet, chemin absolu', tempDir('tizi-ailleurs'), join(dir, doc, 'demo', 'state.yaml')],
+    ];
+    const vus = depuis.map(([label, cwd, chemin]) => {
+      const r = node(script(skill, 'lint.mjs'), [chemin, ...AU_JOUR_FIGE], { cwd });
+      assert.equal(r.code, 0, `${label} : ${r.err}`);
+      return [label, lintSignature(r.out)];
+    });
+    for (const [label, sig] of vus.slice(1)) assert.deepEqual(sig, vus[0][1], `depuis ${label}, le verdict diffère de celui rendu depuis la racine du projet`);
+  });
+}
+
+// Et le contrôle doit toujours MORDRE : un handoff réellement absent se constate, de partout. Sans ce
+// second volet, résoudre les chemins contre une racine introuvable passerait le test ci-dessus en
+// rendant « aucun constat » partout — le filet se recoudrait autour du trou.
+test('handoff amont réellement absent : constaté depuis n\'importe quel répertoire', () => {
+  const dir = sandbox();
+  const h = join(dir, 'brd/demo/handoff/v1.0/handoff.yaml');
+  renameSync(h, `${h}.deplace`);
+  for (const [label, cwd, chemin] of [
+    ['la racine du projet', dir, 'prd/demo/state.yaml'],
+    ['prd/demo/', join(dir, 'prd', 'demo'), 'state.yaml'],
+    ['un répertoire hors du projet', tempDir('tizi-ailleurs'), join(dir, 'prd', 'demo', 'state.yaml')],
+  ]) {
+    const r = node(script('prd-builder', 'lint.mjs'), [chemin, ...AU_JOUR_FIGE], { cwd });
+    assert.match(r.out, /\[S53\][^\n]*introuvable/, `depuis ${label}, le handoff disparu n'est pas constaté`);
+  }
+});
