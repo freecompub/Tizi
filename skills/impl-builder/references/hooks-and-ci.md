@@ -32,7 +32,11 @@
 
 Le nom d'événement en PascalCase (`PreToolUse`) demande à Copilot une charge utile compatible avec Claude Code (champs `tool_name`, `tool_input`, noms d'outils traduits). Le script reconnaît de toute façon les variantes : noms d'outils de Claude, de Copilot (`edit`, `create`, `apply_patch`…) et de VS Code (`create_file`, `replace_string_in_file`…), chemins dans `file_path`, `filePath`, `path` ou dans un correctif. VS Code ignore les filtres `matcher` : le hook est appelé pour chaque outil et filtre lui-même.
 
-Le hook refuse avec le code de sortie 2, la raison sur la sortie d'erreur (Claude Code, VS Code) et en JSON sur la sortie standard (`permissionDecision: "deny"`, Copilot). Sans `impl/config.yaml` dans le dépôt, il laisse tout passer.
+Le hook refuse avec le code de sortie 2, la raison sur la sortie d'erreur (Claude Code, VS Code) et en JSON sur la sortie standard (`permissionDecision: "deny"`, Copilot). Sans `impl/config.yaml` au-dessus du répertoire de travail, il laisse tout passer.
+
+**Il ne rend que deux codes de sortie, 0 et 2, et c'est une exigence, pas un détail** : Claude Code traite tout autre code comme une erreur non bloquante et **laisse passer** l'écriture, alors que Copilot refuse l'appel sur toute sortie non nulle. Un plantage ouvrirait donc le garde-fou chez l'un et gèlerait le travail chez l'autre, pour la même situation. Un fichier illisible — configuration, tâche en cours, état, journal des exécutions — se refuse donc explicitement, en nommant le fichier à réparer : on ne laisse pas passer ce qu'on n'a pas pu classer.
+
+**Il s'ancre sur le projet, pas sur le répertoire courant** : la configuration se cherche en remontant depuis le répertoire de travail, et chaque chemin écrit se ramène à ce point d'ancrage avant d'être classé. Le même fichier porte donc le même nom pour le garde-fou, qu'on écrive depuis la racine du dépôt ou depuis un sous-dossier. L'ancrage précédent sur le répertoire courant le désarmait en silence au premier `cd`.
 
 Ajoute `.impl/` au `.gitignore` : c'est l'état local de la tâche en cours.
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Hook PreToolUse : autorise ou refuse une écriture de fichier selon la discipline de la tâche en cours.
 // Fonctionne avec Claude Code, GitHub Copilot (CLI et agent cloud) et l'agent Copilot de VS Code (lib/agent-io.mjs).
-// Entrée : JSON sur stdin. Sortie : code 0 pour autoriser, 2 pour refuser (raison sur stderr et en JSON sur stdout).
+// Entrée : JSON sur stdin. Sortie : code 0 pour autoriser, 2 pour refuser (raison sur stderr et en JSON sur stdout),
+// et JAMAIS autre chose — un autre code laisse passer sous Claude Code et refuse tout sous Copilot.
 // Règles, pour chaque fichier touché par l'appel :
 //   1. chemins toujours autorisés (impl/, .impl/, docs/, reports/) ;
 //   2. sans tâche en cours : pas d'écriture de code, de test ni de contrat — sauf dérogation nommée,
@@ -13,7 +14,7 @@
 //      (ou pendant une refactorisation ouverte sur du vert).
 // VS Code ignore les filtres d'outils (matcher) des hooks : le filtrage se fait donc ici.
 import { readFileSync, existsSync } from 'node:fs';
-import { relative, isAbsolute, join } from 'node:path';
+import { relative, isAbsolute, join, resolve, dirname } from 'node:path';
 import yaml from './lib/vendor/js-yaml.mjs';
 import { matchesAny, toPosix } from './lib/testing.mjs';
 import { normalizeHookInput, isWriteTool, writtenPaths, deny } from './lib/agent-io.mjs';
@@ -21,25 +22,67 @@ import { PHASES, dossierDe } from './lib/common.mjs';
 import { understandingDigest } from './lib/impl.mjs';
 import { derogationActive } from './derogation.mjs';
 
+// Le filet, pour tout ce qui n'a pas été prévu : une erreur imprévue sortirait en code 1, et ce code
+// n'a pas le même sens chez les deux hôtes (voir plus bas). Elle rend donc le même verdict qu'une
+// lecture impossible — un refus qui nomme la panne —, au lieu de laisser l'hôte décider à notre place.
+process.on('uncaughtException', e => deny(`[tdd-guard] Écriture refusée : le garde-fou a échoué (${String(e?.message ?? e).split('\n')[0]}). Il refuse plutôt que de laisser passer ce qu'il n'a pas pu vérifier — signale-le, c'est un défaut de Tizi.`));
+
 let raw = {};
 try { raw = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { process.exit(0); }
 const h = normalizeHookInput(raw);
 if (!isWriteTool(h.toolName)) process.exit(0);
-const files = writtenPaths(h.toolInput).map(p => toPosix(isAbsolute(p) ? relative(h.cwd, p) : p));
+
+// ── Un garde-fou ne doit pas changer d'avis quand on change de dossier ──────────────────────────────
+// Tout s'ancrait sur `h.cwd` : `join(h.cwd, 'impl/config.yaml')`. Depuis un sous-répertoire, la
+// configuration n'y était pas, et le script sortait en code 0 — « dépôt sans impl-builder, on ne gêne
+// rien ». Le garde-fou se désarmait donc tout seul, EN SILENCE, au premier `cd`. Mesuré le
+// 29 novembre 2026 sur `exemple/repo` sans rien y changer : `src/api/x.js`, hors du périmètre de la
+// tâche en cours, refusé (code 2) depuis la racine du dépôt et AUTORISÉ (code 0) depuis `src/`.
+// C'était le constat C1 de l'audit indépendant du 8 novembre.
+//
+// L'ancre est désormais le plus proche répertoire, en remontant depuis `h.cwd`, qui porte
+// `impl/config.yaml` — c'est-à-dire exactement ce que le garde-fou cherche. Pas le dépôt Git : sur un
+// dépôt adopté, `impl/` n'est pas forcément à la racine du dépôt, et dans `exemple/repo` il n'y a ni
+// `.git` ni `.tizi`. Qui ne trouve rien en remontant n'a pas d'impl-builder, et ne gêne rien.
+function racineImpl(depart) {
+  for (let d = resolve(depart); ; d = dirname(d)) {
+    if (existsSync(join(d, 'impl/config.yaml'))) return d;
+    if (dirname(d) === d) return '';
+  }
+}
+const racine = racineImpl(h.cwd);
+if (!racine) process.exit(0); // dépôt sans impl-builder : on ne gêne rien
+
+// Les chemins écrits se ramènent à l'ancre, et non au répertoire courant : le même fichier porte le
+// même nom pour le garde-fou, d'où qu'on écrive. Un fichier hors de l'ancre n'est pas l'affaire de ce
+// projet — on le dit ici, plutôt que de le laisser tomber dans une classification qui ne le connaît pas.
+const files = writtenPaths(h.toolInput).map(p => toPosix(relative(racine, isAbsolute(p) ? p : resolve(h.cwd, p))));
 if (!files.length) process.exit(0);
 
-const cfgPath = join(h.cwd, 'impl/config.yaml');
-if (!existsSync(cfgPath)) process.exit(0); // dépôt sans impl-builder : on ne gêne rien
-const cfg = yaml.load(readFileSync(cfgPath, 'utf8')) ?? {};
+// ── Un garde-fou qui plante n'est pas neutre : il change de camp selon l'hôte ───────────────────────
+// Claude Code traite tout code de sortie autre que 0 et 2 comme une erreur NON bloquante et laisse
+// passer l'écriture ; Copilot refuse l'appel sur toute sortie non nulle (`lib/agent-io.mjs`). Un
+// `impl/config.yaml` mal formé sortait donc en code 1 : garde-fou grand ouvert d'un côté, travail gelé
+// de l'autre, contre la promesse de verdicts identiques. C'était le constat C2, qui comptait trois
+// lectures non protégées — il y en avait QUATRE : la quatrième, le journal des exécutions, ne se
+// rencontre qu'avec un chemin dans le périmètre de la tâche, donc après les refus qui précèdent.
+// Désormais toute lecture qui peut échouer rend un VERDICT, et c'est un refus : on ne peut pas classer
+// ce qu'on n'a pas lu, et un garde-fou se trompe du côté de l'arrêt.
+const lire = (chemin, parse, quoi) => {
+  try { return parse(readFileSync(chemin, 'utf8')); }
+  catch (e) { deny(`[tdd-guard] Écriture refusée : ${quoi} (${chemin}) est illisible — ${String(e.message).split('\n')[0]}. Répare le fichier : le garde-fou ne peut pas classer ce qu'il n'a pas lu, et il ne laisse pas passer ce qu'il n'a pas classé.`); }
+};
+const cfg = lire(join(racine, 'impl/config.yaml'), t => yaml.load(t), 'la configuration de l\'implémentation') ?? {};
 const P = cfg.paths ?? {};
-const curPath = join(h.cwd, '.impl/current.json');
-const cur = existsSync(curPath) ? JSON.parse(readFileSync(curPath, 'utf8')) : null;
-const state = cur && existsSync(join(h.cwd, cur.state)) ? yaml.load(readFileSync(join(h.cwd, cur.state), 'utf8')) : null;
+const curPath = join(racine, '.impl/current.json');
+const cur = existsSync(curPath) ? lire(curPath, JSON.parse, 'la tâche en cours') : null;
+const statePath = cur?.state ? (isAbsolute(cur.state) ? cur.state : join(racine, cur.state)) : '';
+const state = statePath && existsSync(statePath) ? lire(statePath, t => yaml.load(t), 'l\'état d\'implémentation') : null;
 const task = cur ? (state?.tasks ?? []).find(t => t.id === cur.task) : null;
-const derogation = derogationActive(h.cwd);
-const runsPath = join(h.cwd, '.impl/runs.jsonl');
+const derogation = derogationActive(racine);
+const runsPath = join(racine, '.impl/runs.jsonl');
 const lastRun = () => {
-  const runs = existsSync(runsPath) ? readFileSync(runsPath, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+  const runs = existsSync(runsPath) ? lire(runsPath, t => t.split('\n').filter(Boolean).map(l => JSON.parse(l)), 'le journal des exécutions')
     .filter(r => r.task === cur.task && ['unit', 'acceptance', 'contract'].includes(r.suite)) : [];
   return runs.pop();
 };
@@ -55,6 +98,10 @@ const DOSSIERS_TIZI = [...Object.keys(PHASES).map(d => `${dossierDe(d)}/**`), 'a
 
 function verdict(path) {
   const no = msg => `[tdd-guard] Écriture refusée sur ${path} : ${msg}`;
+  // Hors de l'ancre : ni la configuration ni la tâche ne parlent de ce fichier, et aucun de leurs
+  // motifs ne peut le reconnaître. Le dire ici, explicitement, plutôt que de le laisser tomber dans
+  // le refus « aucun chemin de code de production » qui précède la classification.
+  if (path.startsWith('../')) return '';
   if (matchesAny(path, P.always_allowed ?? ['impl/**', '.impl/**'])) return '';
   // Sauf si la configuration les déclare elle-même comme du code de production : c'est alors un dépôt
   // qui a choisi d'y mettre son application, et le garde-fou reprend son travail normal.

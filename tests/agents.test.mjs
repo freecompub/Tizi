@@ -348,3 +348,64 @@ test('capture : un seul magasin, à la racine du projet, quel que soit le réper
   assert.equal(e.transcript, '.tizi/sessions/2026-11-02-abcd1234.jsonl');
   assert.ok(existsSync(join(dir, e.transcript)) && existsSync(join(dir, e.extract)));
 });
+
+// ── Le garde-fou ne change pas d'avis quand on change de dossier (C1) ───────────────────────────────
+// Tout s'ancrait sur le `cwd` du hook : depuis un sous-répertoire, `impl/config.yaml` n'y était pas et
+// le garde-fou sortait en code 0 — « dépôt sans impl-builder ». Il se désarmait tout seul, en silence,
+// au premier `cd`. Mesuré le 29 novembre 2026 sur `exemple/repo` sans rien y changer : `src/api/x.js`,
+// hors du périmètre de la tâche en cours, refusé depuis la racine du dépôt et AUTORISÉ depuis `src/`.
+// Un garde-fou qu'un déplacement désarme ne protège rien, et c'est le `cd` qui décidait.
+test('garde-fou TDD : le même fichier, le même verdict depuis n\'importe quel répertoire', () => {
+  const repo = join(sandbox(), 'repo');
+  const depuis = (cwd, chemin) => node(script('impl-builder', 'tdd-guard.mjs'), [], { cwd, input: JSON.stringify({ cwd, tool_name: 'Write', tool_input: { file_path: chemin } }) });
+  // Hors du périmètre de TK-002 (src/completude/**) : refus, d'où qu'on écrive — y compris en passant
+  // par `..`, et y compris depuis un dossier qui n'existe pas encore au moment de l'écriture.
+  for (const [label, cwd, chemin] of [
+    ['la racine du dépôt', repo, 'src/api/x.js'],
+    ['src/', join(repo, 'src'), 'api/x.js'],
+    ['src/completude/, par ..', join(repo, 'src/completude'), '../api/x.js'],
+    ['impl/demo/, par ../..', join(repo, 'impl/demo'), '../../src/api/x.js'],
+    ['src/, en chemin absolu', join(repo, 'src'), join(repo, 'src/api/x.js')],
+  ]) assert.equal(depuis(cwd, chemin).code, 2, `depuis ${label}, l'écriture hors périmètre passe : le garde-fou s'est désarmé`);
+  // Et ce qui est autorisé le reste : la correction ne consiste pas à tout refuser.
+  for (const [label, cwd, chemin] of [
+    ['la racine du dépôt', repo, 'test/unit/b.test.js'],
+    ['src/', join(repo, 'src'), '../test/unit/b.test.js'],
+  ]) assert.equal(depuis(cwd, chemin).code, 0, `depuis ${label}, un test est refusé`);
+  // Un fichier hors de l'ancre n'est pas l'affaire de ce projet, et un répertoire sans `impl/config.yaml`
+  // au-dessus de lui n'a pas d'impl-builder : dans les deux cas le garde-fou ne gêne rien.
+  const ailleurs = tempDir('tizi-ailleurs');
+  assert.equal(depuis(repo, join(ailleurs, 'x.js')).code, 0, 'un fichier hors du projet est gardé par une configuration qui ne le connaît pas');
+  assert.equal(depuis(ailleurs, 'x.js').code, 0, 'un dépôt sans impl-builder est gêné');
+});
+
+// ── Une lecture impossible rend un verdict, jamais un code de sortie emprunté (C2) ──────────────────
+// Claude Code traite tout code autre que 0 et 2 comme une erreur NON bloquante et laisse passer
+// l'écriture ; Copilot refuse l'appel sur toute sortie non nulle (`lib/agent-io.mjs`). Un fichier mal
+// formé sortait donc en code 1 : garde-fou grand ouvert d'un côté, travail gelé de l'autre, contre la
+// promesse de verdicts identiques. L'audit du 8 novembre en comptait trois ; il y en avait quatre — le
+// journal des exécutions ne se lit qu'avec un chemin dans le périmètre, donc après les refus qui
+// précèdent, et c'est ce qui l'avait caché.
+test('garde-fou TDD : un fichier illisible se refuse, et ne sort jamais en code 1', () => {
+  const repo = join(sandbox(), 'repo');
+  const cas = [
+    ['impl/config.yaml', 'paths: [\n  a: : :\n', 'src/api/x.js', /configuration de l'implémentation/],
+    ['.impl/current.json', '{ "task": ', 'src/api/x.js', /tâche en cours/],
+    ['impl/demo/state.yaml', 'tasks: [\n  - id: : :\n', 'src/api/x.js', /état d'implémentation/],
+    ['.impl/runs.jsonl', '{"task":"TK-002","suite":"unit"\n', 'src/completude/x.js', /journal des exécutions/],
+  ];
+  for (const [fichier, abime, chemin, attendu] of cas) {
+    const p = join(repo, fichier);
+    const avant = readFileSync(p, 'utf8');
+    writeFileSync(p, fichier.endsWith('.jsonl') ? avant + abime : abime);
+    const r = guard(repo, { tool_name: 'Write', tool_input: { file_path: chemin } });
+    assert.equal(r.code, 2, `${fichier} illisible sort en code ${r.code} : ce code ne veut pas dire la même chose chez les deux hôtes`);
+    assert.match(r.err, attendu, `${fichier} illisible : le refus ne dit pas quel fichier réparer`);
+    const o = JSON.parse(r.out);
+    assert.equal(o.permissionDecision, 'deny');
+    assert.equal(o.hookSpecificOutput.permissionDecision, 'deny');
+    writeFileSync(p, avant);
+  }
+  // Rétabli, le garde-fou reprend son travail normal : le refus portait sur la lecture, pas sur le fichier.
+  assert.equal(guard(repo, { tool_name: 'Write', tool_input: { file_path: 'test/unit/b.test.js' } }).code, 0);
+});
